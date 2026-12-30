@@ -13,8 +13,15 @@ Uso:
   j-hub --uninstall [ids] [opções]          mostra o plano de remoção (nada é apagado sem --yes)
       --yes                                 executa a remoção de verdade
       --purge-documents                     apaga também os documentos do usuário (ex.: Documentos\\J-DASH)
+      --self                                no fim, desinstala também o próprio J-HUB
+  j-hub --uninstall-self                    desinstala só o J-HUB (as ferramentas ficam)
+  j-hub --update-self                       atualiza o J-HUB se houver versão nova no GitHub
+  j-hub --github                            mostra de onde vem o acesso ao GitHub e a conta
+  j-hub --login                             entra no GitHub pelo navegador (Git Credential Manager)
   j-hub --set-token <token>                 valida e grava GITHUB_TOKEN nas variáveis do usuário
   j-hub --forget-token                      apaga GITHUB_TOKEN das variáveis do usuário
+
+Acesso ao GitHub, nesta ordem: GITHUB_TOKEN/GH_TOKEN, credencial do Git da máquina, --login, --set-token.
 
 Exemplos:
   j-hub --install j-dash,j-git
@@ -49,7 +56,16 @@ pub fn run(args: &[String]) -> i32 {
     let result = match args[0].as_str() {
         "--list" => list(),
         "--install" => install(&ids_after(args)),
-        "--uninstall" => uninstall(&ids_after(args), has("--yes"), has("--purge-documents")),
+        "--uninstall" => uninstall(&ids_after(args), has("--yes"), has("--purge-documents")).and_then(|code| {
+            if has("--self") && has("--yes") { uninstall_self() } else { Ok(code) }
+        }),
+        "--uninstall-self" => uninstall_self(),
+        "--update-self" => update_self(),
+        "--github" => github_status(),
+        "--login" => crate::github::login_with_git().map(|login| {
+            println!("Conectado como @{login} (credencial guardada pelo Git Credential Manager).");
+            0
+        }),
         "--set-token" => match args.get(1) {
             Some(t) => crate::github::save_token(t).map(|login| {
                 println!("Token de @{login} salvo em GITHUB_TOKEN (variáveis de ambiente do usuário). Terminais novos já enxergam.");
@@ -68,6 +84,34 @@ pub fn run(args: &[String]) -> i32 {
         eprintln!("erro: {e}");
         1
     })
+}
+
+fn github_status() -> Result<i32, String> {
+    let s = crate::github::token_status();
+    match (s.source.as_deref(), s.login, s.problem) {
+        (None, ..) => println!("GitHub: sem acesso. Rode `j-hub --login` (navegador) ou `j-hub --set-token <token>`."),
+        (Some(src), Some(login), _) => println!("GitHub: @{login} (via {})", if src == "git" { "credencial do Git" } else { src }),
+        (Some(src), None, problem) => println!("GitHub: acesso em {src} não serve: {}", problem.unwrap_or_default()),
+    }
+    Ok(0)
+}
+
+fn uninstall_self() -> Result<i32, String> {
+    crate::self_uninstall::schedule()?;
+    println!("Desinstalação do J-HUB agendada: termina em alguns segundos, depois que este processo fechar.");
+    Ok(0)
+}
+
+fn update_self() -> Result<i32, String> {
+    let status = crate::self_update::check()?;
+    if !status.available {
+        println!("J-HUB v{} já é a versão mais nova.", status.current);
+        return Ok(0);
+    }
+    println!("Atualizando o J-HUB v{} → v{}...", status.current, status.latest.unwrap_or_default());
+    crate::self_update::apply(|_| {})?;
+    println!("Instalador aberto em modo passivo; o J-HUB reabre no fim.");
+    Ok(0)
 }
 
 fn list() -> Result<i32, String> {
