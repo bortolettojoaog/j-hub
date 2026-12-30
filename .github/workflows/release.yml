@@ -33,6 +33,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      - run: npm run test:scripts
       - run: npm run build
       - run: npm run test:rust
 
@@ -42,8 +43,11 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
       publish: ${{ steps.check.outputs.publish }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Versão ainda não publicada?
         id: check
@@ -56,6 +60,18 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Corpo do release = seção da versão no CHANGELOG.md (gerada pelo scripts/versao.mjs;
+      # se faltar, o script gera dos commits na hora).
+      - name: Notas da versão (CHANGELOG.md)
+        id: notes
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          {
+            echo "notes<<__NOTAS_DA_VERSAO__"
+            node scripts/changelog.mjs --notas "${{ steps.check.outputs.version }}"
+            echo "__NOTAS_DA_VERSAO__"
+          } >> "$GITHUB_OUTPUT"
 
   release:
     needs: [test, version]
@@ -87,6 +103,10 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'J-HUB v__VERSION__'
           releaseBody: |
+            ${{ needs.version.outputs.notes }}
+
+            ---
+
             Baixe `J-HUB_${{ needs.version.outputs.version }}_x64-setup.exe`, instale e abra o J-HUB.
             Na primeira abertura ele pede o token do GitHub (as ferramentas ficam em repositórios privados).
           releaseDraft: false
