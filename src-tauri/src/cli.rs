@@ -21,6 +21,9 @@ Uso:
   j-hub --set-token <token>                 valida e grava GITHUB_TOKEN nas variáveis do usuário
   j-hub --forget-token                      apaga GITHUB_TOKEN das variáveis do usuário
 
+Com versão nova do J-HUB publicada, --install e --uninstall --yes recusam rodar até atualizar
+(--skip-update-check ignora). Sem rede, seguem normalmente.
+
 Acesso ao GitHub, nesta ordem: GITHUB_TOKEN/GH_TOKEN, credencial do Git da máquina, --login, --set-token.
 
 Exemplos:
@@ -55,10 +58,14 @@ pub fn run(args: &[String]) -> i32 {
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let result = match args[0].as_str() {
         "--list" => list(),
-        "--install" => install(&ids_after(args)),
-        "--uninstall" => uninstall(&ids_after(args), has("--yes"), has("--purge-documents")).and_then(|code| {
-            if has("--self") && has("--yes") { uninstall_self() } else { Ok(code) }
-        }),
+        "--install" => ensure_up_to_date(has("--skip-update-check")).and_then(|_| install(&ids_after(args))),
+        "--uninstall" => {
+            // a pré-visualização (sem --yes) não apaga nada, então não precisa da versão mais nova
+            let guard = if has("--yes") { ensure_up_to_date(has("--skip-update-check")) } else { Ok(()) };
+            guard
+                .and_then(|_| uninstall(&ids_after(args), has("--yes"), has("--purge-documents")))
+                .and_then(|code| if has("--self") && has("--yes") { uninstall_self() } else { Ok(code) })
+        }
         "--uninstall-self" => uninstall_self(),
         "--update-self" => update_self(),
         "--github" => github_status(),
@@ -94,6 +101,26 @@ fn github_status() -> Result<i32, String> {
         (Some(src), None, problem) => println!("GitHub: acesso em {src} não serve: {}", problem.unwrap_or_default()),
     }
     Ok(0)
+}
+
+/// Recusa instalar/desinstalar ferramentas com o J-HUB desatualizado: as regras novas vêm na versão nova.
+/// Sem rede ou sem resposta do GitHub, segue com o que tem (só avisa).
+fn ensure_up_to_date(skip: bool) -> Result<(), String> {
+    if skip {
+        return Ok(());
+    }
+    match crate::self_update::check() {
+        Ok(s) if s.available => Err(format!(
+            "há uma versão nova do J-HUB (v{} → v{}); atualize antes com `j-hub --update-self` (ou rode com --skip-update-check)",
+            s.current,
+            s.latest.unwrap_or_default()
+        )),
+        Ok(_) => Ok(()),
+        Err(e) => {
+            eprintln!("aviso: não consegui verificar se há versão nova do J-HUB ({e}); seguindo com as regras desta versão.");
+            Ok(())
+        }
+    }
 }
 
 fn uninstall_self() -> Result<i32, String> {
