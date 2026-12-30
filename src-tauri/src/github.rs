@@ -1,12 +1,19 @@
-//! Último release de um repositório no GitHub, download do instalador e o token de acesso.
-//! Os repositórios das ferramentas podem ser privados: o token fica na variável de ambiente do usuário
-//! (`GITHUB_TOKEN`), que o J-DASH e outras ferramentas também leem.
+//! Último release de um repositório no GitHub, download do instalador e o acesso aos repositórios privados.
+//!
+//! De onde vem o acesso, nesta ordem:
+//! 1. `GITHUB_TOKEN`/`GH_TOKEN` (registro do usuário, depois ambiente do processo): token explícito manda;
+//! 2. a credencial que o Git da máquina já tem (Git Credential Manager), lida sem abrir janela;
+//! 3. "Entrar com o GitHub": o Credential Manager faz o login no navegador e guarda a credencial;
+//! 4. token colado na tela, gravado em `GITHUB_TOKEN`.
 
+use crate::git_credential;
 use crate::windows_system::{self, UserEnv};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 const TOKEN_VARS: [&str; 2] = ["GITHUB_TOKEN", "GH_TOKEN"];
 const USER_AGENT: &str = concat!("j-hub/", env!("CARGO_PKG_VERSION"));
@@ -35,25 +42,66 @@ impl ReleaseInfo {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenStatus {
-    /// variável de onde o token veio (`GITHUB_TOKEN` ou `GH_TOKEN`)
+    /// de onde veio o acesso: `GITHUB_TOKEN`, `GH_TOKEN` ou `git` (credencial do Git da máquina)
     pub source: Option<String>,
+    /// conta do GitHub, quando o token foi aceito
+    pub login: Option<String>,
+    /// motivo de o acesso encontrado não servir (ex.: token expirado)
+    pub problem: Option<String>,
 }
 
-/// O registro vem antes do ambiente do processo: um token salvo agora vale sem reabrir o app.
-fn find_token() -> Option<(String, String)> {
+/// Cache curto: uma instalação consulta o token várias vezes e cada leitura do Git abre um processo.
+static CACHE: Mutex<Option<(Instant, Option<(String, String)>)>> = Mutex::new(None);
+const CACHE_TTL: Duration = Duration::from_secs(300);
+
+fn token_from_env() -> Option<(String, String)> {
     let non_empty = |v: String| Some(v).filter(|v| !v.trim().is_empty());
+    // registro antes do ambiente do processo: um token salvo agora vale sem reabrir o app
     TOKEN_VARS
         .iter()
         .find_map(|k| UserEnv::get(k).and_then(non_empty).map(|v| (k.to_string(), v)))
         .or_else(|| TOKEN_VARS.iter().find_map(|k| std::env::var(k).ok().and_then(non_empty).map(|v| (k.to_string(), v))))
 }
 
+/// (origem, token)
+fn find_token() -> Option<(String, String)> {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, found)) = cache.as_ref()
+        && at.elapsed() < CACHE_TTL
+    {
+        return found.clone();
+    }
+    let found = token_from_env().or_else(|| git_credential::stored().map(|c| ("git".to_string(), c.password)));
+    *cache = Some((Instant::now(), found.clone()));
+    found
+}
+
+fn invalidate_cache() {
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 pub fn token() -> Option<String> {
     find_token().map(|(_, v)| v)
 }
 
+/// Origem do acesso e a conta, conferida no GitHub.
 pub fn token_status() -> TokenStatus {
-    TokenStatus { source: find_token().map(|(k, _)| k) }
+    match find_token() {
+        None => TokenStatus { source: None, login: None, problem: None },
+        Some((source, token)) => match validate_token(&token) {
+            Ok(login) => TokenStatus { source: Some(source), login: Some(login), problem: None },
+            Err(problem) => TokenStatus { source: Some(source), login: None, problem: Some(problem) },
+        },
+    }
+}
+
+/// "Entrar com o GitHub": login no navegador pelo Git Credential Manager. Devolve a conta.
+pub fn login_with_git() -> Result<String, String> {
+    let credential = git_credential::login()?;
+    let login = validate_token(&credential.password)?;
+    git_credential::approve(&credential);
+    invalidate_cache();
+    Ok(login)
 }
 
 fn client() -> Result<reqwest::blocking::Client, String> {
@@ -90,12 +138,15 @@ pub fn save_token(value: &str) -> Result<String, String> {
     let login = validate_token(value)?;
     UserEnv::set("GITHUB_TOKEN", value)?;
     windows_system::broadcast_environment_change();
+    invalidate_cache();
     Ok(login)
 }
 
+/// Apaga só o `GITHUB_TOKEN`; a credencial do Git é do Git e continua lá.
 pub fn forget_token() -> Result<(), String> {
     UserEnv::delete("GITHUB_TOKEN")?;
     windows_system::broadcast_environment_change();
+    invalidate_cache();
     Ok(())
 }
 
