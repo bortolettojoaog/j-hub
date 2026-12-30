@@ -1,0 +1,81 @@
+# J-HUB
+
+Instalador e desinstalador único das ferramentas J (J-DASH, J-DB, jGit e as que vierem).
+
+- **Instalar:** escolhe as ferramentas (todas marcadas por padrão), baixa o instalador do último GitHub Release de cada uma e instala em modo silencioso. O que já está instalado é detectado e mantido como está.
+- **Desinstalar:** remove de uma vez o app e tudo o que ele deixa no Windows, ou seja, processos, desinstalador NSIS, credenciais do Cofre, AppData, registro, PATH, atalhos e linhas marcadas em arquivos de configuração. Documentos do usuário (ex.: `Documentos\J-DASH`) só são apagados se você marcar.
+- **Atualizar:** **não** é papel do J-HUB. Atualizações ficam com o J-DASH e com cada ferramenta.
+
+## Uso
+
+Tela: abra o `J-HUB`. Linha de comando (o mesmo exe):
+
+```powershell
+j-hub --list
+j-hub --install                     # todas
+j-hub --install j-dash,j-git        # só essas
+j-hub --uninstall                   # mostra o plano, não apaga nada
+j-hub --uninstall --yes             # remove tudo
+j-hub --uninstall j-db --yes --purge-documents
+j-hub --set-token <token>           # valida e grava GITHUB_TOKEN
+j-hub --forget-token
+```
+
+### Token do GitHub (repositórios privados)
+
+Os repositórios das ferramentas são privados, então o download precisa de um token com o escopo `repo`.
+
+- **Primeira abertura:** o J-HUB pede o token, com um link que abre a página de criação já com `repo` marcado. Dá para escolher "Colocar depois".
+- **A qualquer momento:** o botão "GitHub" no topo permite conectar, trocar ou remover o token. Ao instalar algo que precisa de download sem token, a mesma tela aparece.
+- **Validação:** o token é validado no GitHub antes de ser salvo (login e escopo `repo`). Depois é gravado em `GITHUB_TOKEN` nas variáveis de ambiente do usuário (`HKCU\Environment`), pela API do registro, para que o valor nunca apareça em linha de comando.
+- **Leitura:** primeiro `GITHUB_TOKEN`/`GH_TOKEN` do registro, depois do ambiente do processo. Assim, um token salvo agora vale sem reabrir o app.
+- **Trade-off conhecido:** a variável de ambiente fica em texto puro e é legível por qualquer processo do usuário. A escolha foi feita porque o J-DASH e outras ferramentas também leem `GITHUB_TOKEN`.
+- **Desinstalar tudo** não apaga o `GITHUB_TOKEN`, porque ele é compartilhado com outras ferramentas. Para remover, use o botão na tela ou `j-hub --forget-token`.
+
+## Adicionar uma ferramenta
+
+1. Crie `tools/<id>.json` seguindo `tools/tool.schema.json` (use `tools/j-git.json` de modelo).
+2. Garanta que o repositório publica um GitHub Release (não draft) com o instalador NSIS cujo nome casa com `release.asset`.
+3. Rode `npm run test:rust`. O teste `manifestos_do_repositorio_sao_validos` valida o arquivo e a lista de ids esperada.
+
+O `build.rs` embute todos os `tools/*.json` no binário, então não há código a alterar.
+
+### O que declarar em `cleanup`
+
+| Campo | Para quê | Observação |
+|---|---|---|
+| `credentials` | TargetNames no Cofre | Crate `keyring` (Rust) grava `<chave>.<service>`, então use `*.<service>`. Já o `keyring` do Python grava `<service>` e, em colisão, `<chave>@<service>`. |
+| `registry` | chaves/valores em HKCU | Sem `value`, apaga a chave inteira. Chaves como `Run`, `Uninstall` e `Environment` só aceitam `value`. |
+| `paths` | arquivos/pastas extras | Atalhos do Menu Iniciar e da Área de Trabalho. |
+| `pathEntries` | pastas no PATH do usuário | |
+| `markedLines` | linhas que o app escreveu em arquivos de terceiros | Tira só as linhas que contêm o marcador. |
+| `links` | junções/symlinks | Remove só se for link, e o destino nunca é tocado. |
+
+`dataDirs` aparece na tela de instalação e é sempre apagado. `documents` só é apagado com a opção de apagar documentos.
+
+### Travas de segurança
+
+- Só apaga caminhos estritamente **dentro** de `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, Documentos, Área de Trabalho ou `%TEMP%`. Nunca a raiz em si, nunca com `..`.
+- Variável desconhecida no manifesto é erro. O J-HUB nunca apaga um caminho com `%VAR%` não expandida.
+- Só mexe em HKCU.
+- Uma falha num passo não interrompe os demais, e o relatório mostra cada passo.
+
+## Desenvolvimento
+
+```powershell
+npm install
+npm run tauri dev
+npm test             # front (vitest)
+npm run test:rust    # núcleo (cargo test)
+npm run tauri build  # gera o setup NSIS
+```
+
+Arquitetura (`src-tauri/src`):
+
+- `manifest.rs`: modelo e validação dos manifestos.
+- `paths.rs`: expansão de `%VAR%` e travas de segurança.
+- `plan.rs`: manifesto → lista ordenada de ações (puro, serve ao dry-run).
+- `executor.rs`: executa o plano através da porta `System`.
+- `windows_system.rs`: implementação real (reg.exe, PowerShell, Cofre via `CredEnumerateW`/`CredDeleteW`, FS).
+- `github.rs`: último release e download.
+- `hub.rs`: casos de uso compartilhados por `lib.rs` (comandos Tauri) e `cli.rs`.
