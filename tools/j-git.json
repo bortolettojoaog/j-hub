@@ -1,0 +1,26 @@
+{
+  "$schema": "./tool.schema.json",
+  "id": "j-git",
+  "name": "jGit",
+  "description": "Cliente Git desktop com credenciais no Cofre do Windows e CLI `jgit <pasta>`.",
+  "release": { "repo": "bortolettojoaog/j-git", "asset": "jGit_*_x64-setup.exe" },
+  "install": { "dir": "%LOCALAPPDATA%\\jGit", "exe": "jgit.exe", "uninstallKey": "jGit" },
+  "dataDirs": [
+    "%APPDATA%\\com.bortolettotech.jgit",
+    "%LOCALAPPDATA%\\com.bortolettotech.jgit",
+    "%APPDATA%\\jGit"
+  ],
+  "documents": [],
+  "cleanup": {
+    "credentials": ["*.jgit"],
+    "registry": [
+      { "key": "HKCU\\Software\\bortolettotech\\jGit" },
+      { "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\jGit" }
+    ],
+    "paths": [
+      "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\jGit.lnk",
+      "%DESKTOP%\\jGit.lnk"
+    ],
+    "pathEntries": ["%LOCALAPPDATA%\\jGit"]
+  }
+}

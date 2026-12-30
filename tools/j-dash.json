@@ -1,0 +1,24 @@
+{
+  "$schema": "./tool.schema.json",
+  "id": "j-dash",
+  "name": "J-DASH",
+  "description": "Painel dos chats de agentes de código, uso do plano, horas e épicos do Jira. Também atualiza as outras ferramentas.",
+  "release": { "repo": "bortolettojoaog/j-dash", "asset": "J-DASH_*_x64-setup.exe" },
+  "install": { "dir": "%LOCALAPPDATA%\\J-DASH", "exe": "j-dash.exe", "uninstallKey": "J-DASH" },
+  "dataDirs": ["%APPDATA%\\br.com.xmobots.jdash", "%LOCALAPPDATA%\\br.com.xmobots.jdash"],
+  "documents": [{ "path": "%DOCUMENTS%\\J-DASH", "label": "Horas, conversas e diagramas" }],
+  "cleanup": {
+    "credentials": ["*.j-dash"],
+    "registry": [
+      { "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "value": "J-DASH" },
+      { "key": "HKCU\\Software\\com\\J-DASH" },
+      { "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\J-DASH" }
+    ],
+    "paths": [
+      "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\J-DASH.lnk",
+      "%DESKTOP%\\J-DASH.lnk"
+    ],
+    "markedLines": [{ "file": "%USERPROFILE%\\.omp\\agent\\config.yml", "marker": "# j-dash: skills do Claude" }],
+    "links": ["%USERPROFILE%\\.agents\\commands"]
+  }
+}

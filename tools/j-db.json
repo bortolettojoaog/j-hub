@@ -1,0 +1,21 @@
+{
+  "$schema": "./tool.schema.json",
+  "id": "j-db",
+  "name": "J-DB",
+  "description": "Cliente PostgreSQL (fork do pgAdmin 4) empacotado com Python próprio.",
+  "release": { "repo": "bortolettojoaog/j-db", "asset": "J-DB_*_x64-setup.exe" },
+  "install": { "dir": "%LOCALAPPDATA%\\J-DB", "exe": "j-db.exe", "uninstallKey": "J-DB", "quitArgs": ["--sair"] },
+  "dataDirs": ["%APPDATA%\\br.com.xmobots.jdb", "%LOCALAPPDATA%\\br.com.xmobots.jdb"],
+  "documents": [],
+  "cleanup": {
+    "credentials": ["J-DB", "*@J-DB"],
+    "registry": [
+      { "key": "HKCU\\Software\\com\\J-DB" },
+      { "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\J-DB" }
+    ],
+    "paths": [
+      "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\J-DB.lnk",
+      "%DESKTOP%\\J-DB.lnk"
+    ]
+  }
+}

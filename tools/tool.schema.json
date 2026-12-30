@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifesto de ferramenta do j-hub",
+  "type": "object",
+  "required": ["id", "name", "description", "release", "install"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "release": {
+      "type": "object",
+      "required": ["repo", "asset"],
+      "properties": {
+        "repo": { "type": "string", "description": "dono/repositorio no GitHub" },
+        "asset": { "type": "string", "description": "Padrão (com *) do instalador NSIS no release" }
+      }
+    },
+    "install": {
+      "type": "object",
+      "required": ["dir", "exe", "uninstallKey"],
+      "properties": {
+        "dir": { "type": "string" },
+        "exe": { "type": "string" },
+        "uninstallKey": { "type": "string", "description": "Subchave em HKCU\\...\\CurrentVersion\\Uninstall" },
+        "quitArgs": { "type": "array", "items": { "type": "string" }, "description": "Argumentos para encerrar o app de forma limpa antes de matar o processo" }
+      }
+    },
+    "dataDirs": { "type": "array", "items": { "type": "string" }, "description": "Pastas de dados: aparecem na tela e são apagadas ao desinstalar" },
+    "documents": {
+      "type": "array",
+      "description": "Conteúdo do usuário: só é apagado se ele marcar 'apagar meus documentos'",
+      "items": { "type": "object", "required": ["path", "label"], "properties": { "path": { "type": "string" }, "label": { "type": "string" } } }
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "credentials": { "type": "array", "items": { "type": "string" }, "description": "Padrões (com *) do TargetName no Cofre de Credenciais" },
+        "registry": {
+          "type": "array",
+          "items": { "type": "object", "required": ["key"], "properties": { "key": { "type": "string" }, "value": { "type": "string" } } }
+        },
+        "paths": { "type": "array", "items": { "type": "string" } },
+        "pathEntries": { "type": "array", "items": { "type": "string" }, "description": "Pastas a tirar do PATH do usuário" },
+        "markedLines": {
+          "type": "array",
+          "items": { "type": "object", "required": ["file", "marker"], "properties": { "file": { "type": "string" }, "marker": { "type": "string" } } }
+        },
+        "links": { "type": "array", "items": { "type": "string" }, "description": "Junções/symlinks: removidos só se forem link (o destino nunca é tocado)" }
+      }
+    }
+  }
+}
