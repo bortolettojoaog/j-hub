@@ -60,12 +60,32 @@ O `build.rs` embute todos os `tools/*.json` no binário, então não há código
 - Só mexe em HKCU.
 - Uma falha num passo não interrompe os demais, e o relatório mostra cada passo.
 
+## Versões, changelog e release
+
+Cada versão gerada tem o seu changelog:
+
+- **Quando é gerado:** `npm run versao` sobe o patch da versão (em `package.json`, `tauri.conf.json`, `Cargo.toml` e `Cargo.lock`). No mesmo passo, o `scripts/changelog.mjs` cria no `CHANGELOG.md` a seção da versão nova.
+- **O que entra:** os commits feitos desde a versão anterior, agrupados por tipo. Commits de bump de versão ficam de fora.
+- **Nada é escrito à mão:** o texto vem da mensagem do commit (conventional commits em português).
+- **Repetir a versão não duplica:** regerar a mesma versão substitui a seção.
+
+Push na `main` com uma versão que ainda não tem tag roda os testes, gera o setup NSIS e publica o GitHub Release `v<versão>`, usando essa seção como corpo.
+
+```powershell
+npm run versao                     # sobe a versão e gera a seção no CHANGELOG.md
+git commit -am "chore: versão X.Y.Z"; git push
+npm run changelog                  # regera a seção da versão atual
+```
+
+O mesmo fluxo vale nos repositórios das ferramentas (j-dash, j-db, j-git). O `scripts/changelog.mjs` é idêntico nos quatro; mudou aqui, copie para os outros.
+
 ## Desenvolvimento
 
 ```powershell
 npm install
 npm run tauri dev
 npm test             # front (vitest)
+npm run test:scripts # versao.mjs e changelog.mjs (node --test)
 npm run test:rust    # núcleo (cargo test)
 npm run tauri build  # gera o setup NSIS
 ```

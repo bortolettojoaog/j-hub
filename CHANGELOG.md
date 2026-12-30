@@ -1,0 +1,25 @@
+# Changelog
+
+Cada versão tem a sua seção, gerada automaticamente a partir dos commits feitos desde a versão anterior
+(`scripts/changelog.mjs`, chamado pelo `scripts/versao.mjs` ao subir a versão). O mesmo texto vira o corpo
+do GitHub Release. Não edite as seções à mão: para mudar o que aparece, escreva bem a mensagem do commit
+(conventional commits em português: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`...).
+
+## [0.1.0] - 2026-12-30
+
+### Novidades
+
+- telas de instalação, desinstalação e conexão com o GitHub
+- modo CLI e comandos Tauri de instalar e desinstalar
+- instalação pelo último GitHub Release com token em GITHUB_TOKEN
+- núcleo de desinstalação com plano, travas de segurança e limpeza do Windows
+- **tools:** adiciona manifestos de instalação e limpeza das ferramentas
+
+### Documentação
+
+- documenta uso, token e como adicionar ferramentas
+
+### Manutenção
+
+- workflow de testes e release na main
+- estrutura base do app Tauri v2 + React
