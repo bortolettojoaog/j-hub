@@ -8,7 +8,10 @@
     "build": "tsc && vite build",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "versao": "node scripts/versao.mjs",
+    "changelog": "node scripts/changelog.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
