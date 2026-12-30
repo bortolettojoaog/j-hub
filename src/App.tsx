@@ -52,6 +52,15 @@ function Hub() {
   const [token, setToken] = useState<TokenStatus | null>(null);
   const [panel, setPanel] = useState<"closed" | "firstRun" | "open">("closed");
   const [selfAvailable, setSelfAvailable] = useState(false);
+  // Checado a cada abertura. Sem rede ou sem resposta do GitHub fica null e nada é bloqueado.
+  const [update, setUpdate] = useState<SelfUpdate | null>(null);
+
+  useEffect(() => {
+    checkSelfUpdate().then(setUpdate, () => setUpdate(null));
+  }, []);
+
+  /** Versão nova publicada: instalar/desinstalar esperam a atualização (as regras novas vêm nela). */
+  const outdated = update?.available ? `Atualize o J-HUB para a v${update.latest} antes: as regras de instalação e limpeza mais novas vêm nela.` : null;
 
   const refresh = useCallback(async () => {
     try {
@@ -99,12 +108,12 @@ function Hub() {
           </nav>
         </div>
       </header>
-      <SelfUpdateBanner />
+      {update?.available && <SelfUpdateBanner update={update} />}
       {error && <div className="banner error">{error}</div>}
       {tab === "install" ? (
-        <InstallTab tools={tools} onFinished={refresh} connected={connected} onNeedAccess={() => setPanel("open")} />
+        <InstallTab tools={tools} onFinished={refresh} connected={connected} onNeedAccess={() => setPanel("open")} blockedReason={outdated} />
       ) : (
-        <UninstallTab tools={tools} onFinished={refresh} selfAvailable={selfAvailable} />
+        <UninstallTab tools={tools} onFinished={refresh} selfAvailable={selfAvailable} blockedReason={outdated} />
       )}
       {panel !== "closed" && token && <GitHubPanel status={token} firstRun={panel === "firstRun"} onChanged={refresh} onClose={closePanel} />}
     </div>
@@ -112,20 +121,17 @@ function Hub() {
 }
 
 /** Versão nova do próprio J-HUB no GitHub: baixa o setup, instala em modo passivo e reabre. */
-function SelfUpdateBanner() {
-  const [update, setUpdate] = useState<SelfUpdate | null>(null);
+function SelfUpdateBanner({ update }: { update: SelfUpdate }) {
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    checkSelfUpdate().then(setUpdate, () => setUpdate(null)); // sem rede/acesso: só não oferece
     const off = onSelfUpdateProgress(setPercent);
     return () => {
       off.then((f) => f());
     };
   }, []);
 
-  if (!update?.available) return null;
   const run = async () => {
     setError(null);
     setPercent(0);
@@ -140,7 +146,8 @@ function SelfUpdateBanner() {
     <div className="banner info">
       <div className="row center">
         <span>
-          <strong>J-HUB v{update.latest}</strong> disponível (você está na v{update.current}).
+          <strong>J-HUB v{update.latest}</strong> disponível (você está na v{update.current}). Instalar e desinstalar ferramentas ficam
+          liberados depois de atualizar.
         </span>
         <button className="btn primary" disabled={percent !== null} onClick={run}>
           {percent === null ? "Atualizar agora" : percent < 100 ? `Baixando ${percent}%` : "Abrindo o instalador…"}

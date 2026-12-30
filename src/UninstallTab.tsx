@@ -3,9 +3,15 @@ import { uninstallSelf, uninstallTools, type Tool } from "./api";
 import { countProblems, Paths, PurgeDocuments, StepReport, ToolHeader, useUninstallSteps } from "./parts";
 import { defaultUninstallSelection, orderedIds, toggle } from "./selection";
 
-type Props = { tools: Tool[]; onFinished: () => void; selfAvailable: boolean };
+type Props = {
+  tools: Tool[];
+  onFinished: () => void;
+  selfAvailable: boolean;
+  /** motivo para não deixar desinstalar ferramentas agora (ex.: J-HUB desatualizado) */
+  blockedReason: string | null;
+};
 
-export default function UninstallTab({ tools, onFinished, selfAvailable }: Props) {
+export default function UninstallTab({ tools, onFinished, selfAvailable, blockedReason }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [alsoSelf, setAlsoSelf] = useState(false);
   const [purgeDocuments, setPurgeDocuments] = useState(false);
@@ -18,6 +24,8 @@ export default function UninstallTab({ tools, onFinished, selfAvailable }: Props
   const ids = orderedIds(tools, selected);
   const selectedTools = tools.filter((t) => selected.has(t.id));
   const nothingSelected = ids.length === 0 && !alsoSelf;
+  // remover só o J-HUB continua liberado; ferramentas esperam a atualização (regras de limpeza novas)
+  const blocked = blockedReason !== null && ids.length > 0;
   const changed = () => setMode("idle");
 
   const execute = async (dryRun: boolean) => {
@@ -73,16 +81,17 @@ export default function UninstallTab({ tools, onFinished, selfAvailable }: Props
         footer={mode === "done" ? (countProblems(steps) === 0 ? "Remoção concluída." : `${countProblems(steps)} passo(s) com problema.`) : undefined}
       />
       <footer className="actions">
+        {blocked && <span className="summary">{blockedReason}</span>}
         <button className="btn" disabled={busy || ids.length === 0} onClick={() => execute(true)}>
           Ver o que será removido
         </button>
-        {mode === "confirm" ? (
+        {mode === "confirm" && !blocked ? (
           <button className="btn danger" onClick={() => execute(false)}>
             Confirmar: remover {what}
             {purgeDocuments ? " e documentos" : ""}
           </button>
         ) : (
-          <button className="btn danger-outline" disabled={busy || nothingSelected} onClick={() => setMode("confirm")}>
+          <button className="btn danger-outline" disabled={busy || nothingSelected || blocked} onClick={() => setMode("confirm")}>
             {busy ? "Removendo…" : "Desinstalar selecionados"}
           </button>
         )}

@@ -12,9 +12,16 @@ const stageText: Record<InstallProgress["stage"], string> = {
   failed: "Falhou",
 };
 
-type Props = { tools: Tool[]; onFinished: () => void; connected: boolean; onNeedAccess: () => void };
+type Props = {
+  tools: Tool[];
+  onFinished: () => void;
+  connected: boolean;
+  onNeedAccess: () => void;
+  /** motivo para não deixar instalar agora (ex.: J-HUB desatualizado) */
+  blockedReason: string | null;
+};
 
-export default function InstallTab({ tools, onFinished, connected, onNeedAccess }: Props) {
+export default function InstallTab({ tools, onFinished, connected, onNeedAccess, blockedReason }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<Record<string, InstallProgress>>({});
   const [running, setRunning] = useState(false);
@@ -76,8 +83,8 @@ export default function InstallTab({ tools, onFinished, connected, onNeedAccess 
         })}
       </div>
       <footer className="actions">
-        {summary && <span className="summary">{summary}</span>}
-        <button className="btn primary" disabled={running || ids.length === 0} onClick={run}>
+        {(blockedReason ?? summary) && <span className="summary">{blockedReason ?? summary}</span>}
+        <button className="btn primary" disabled={running || ids.length === 0 || blockedReason !== null} onClick={run}>
           {running ? "Instalando…" : `Instalar selecionadas (${ids.length})`}
         </button>
       </footer>
