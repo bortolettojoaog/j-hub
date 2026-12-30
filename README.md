@@ -13,7 +13,9 @@ Instalador e desinstalador único das ferramentas J (J-DASH, J-DB, jGit e as que
 | Rodar o `J-HUB_x.y.z_x64-setup.exe` sem nada instalado | Instala o J-HUB (por usuário, sem admin). |
 | Rodar o setup de novo, **mesma versão** instalada | O instalador oferece **Reinstalar** ou **Desinstalar o J-HUB**. |
 | Rodar o setup de uma **versão mais nova** | Atualiza por cima e mantém os dados. |
-| Abrir o J-HUB com versão nova no GitHub | Aparece **"Atualizar agora"**. O app baixa o setup, instala em modo passivo (`/P /UPDATE /R`) e reabre sozinho. |
+| Abrir o J-HUB com versão nova no GitHub | Aparece **"Atualizar agora"**. O app baixa o setup, instala em modo passivo (`/P /UPDATE /R`) e reabre sozinho. A checagem acontece a cada abertura. |
+| J-HUB desatualizado tentando instalar ou desinstalar ferramentas | **Bloqueado até atualizar.** A lista de ferramentas e as regras de limpeza ficam embutidas no binário, e só a versão nova conhece ferramentas novas ou rastros novos. Sem rede, nada é bloqueado. A tela "O que desinstalar?" e a remoção só do J-HUB nunca são bloqueadas. No CLI, `--skip-update-check` ignora a trava. |
+| Rodar um setup antigo com uma versão mais nova instalada | O instalador oferece **downgrade**, porque o setup instala só a versão que traz dentro. Para ficar na mais nova, abra o J-HUB e use "Atualizar agora". |
 | Desinstalar pelo setup ou por **Aplicativos instalados** do Windows | Abre a tela **"O que desinstalar?"**: **Apenas o J-HUB** (padrão) ou **o J-HUB e as ferramentas selecionadas**. Cancelar ou fechar aborta sem apagar nada. |
 | Aba **Desinstalar** do app | Lista as ferramentas e também o **J-HUB** (desmarcado). Com o J-HUB marcado, ele remove as ferramentas, fecha e se remove por último. |
 
