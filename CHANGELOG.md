@@ -5,6 +5,26 @@ Cada versão tem a sua seção, gerada automaticamente a partir dos commits feit
 do GitHub Release. Não edite as seções à mão: para mudar o que aparece, escreva bem a mensagem do commit
 (conventional commits em português: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`...).
 
+## [0.1.1] - 2026-12-30
+
+### Novidades
+
+- telas de login no GitHub, atualização e desinstalação do J-HUB
+- comandos e CLI de login, atualização e desinstalação do J-HUB
+- J-HUB se atualiza e se desinstala, com tela "O que desinstalar?" no desinstalador
+- **github:** usa a credencial do Git da máquina e login pelo navegador antes de pedir token
+- **versao:** script de versão que gera o changelog ao subir a versão
+- **changelog:** gera a seção de cada versão a partir dos commits
+
+### Documentação
+
+- documenta o exe único, o acesso ao GitHub e a desinstalação do J-HUB
+- changelog da 0.1.0 e fluxo de versão no README
+
+### Manutenção
+
+- release usa a seção do changelog como corpo e roda os testes de scripts
+
 ## [0.1.0] - 2026-12-30
 
 ### Novidades

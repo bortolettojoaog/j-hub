@@ -1,6 +1,6 @@
 [package]
 name = "j-hub"
-version = "0.1.0"
+version = "0.1.1"
 description = "J-HUB: instala e desinstala de uma vez todas as ferramentas J"
 authors = ["João G. Bortoletto"]
 edition = "2024"
