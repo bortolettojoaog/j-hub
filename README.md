@@ -4,33 +4,61 @@ Instalador e desinstalador único das ferramentas J (J-DASH, J-DB, jGit e as que
 
 - **Instalar:** escolhe as ferramentas (todas marcadas por padrão), baixa o instalador do último GitHub Release de cada uma e instala em modo silencioso. O que já está instalado é detectado e mantido como está.
 - **Desinstalar:** remove de uma vez o app e tudo o que ele deixa no Windows, ou seja, processos, desinstalador NSIS, credenciais do Cofre, AppData, registro, PATH, atalhos e linhas marcadas em arquivos de configuração. Documentos do usuário (ex.: `Documentos\J-DASH`) só são apagados se você marcar.
-- **Atualizar:** **não** é papel do J-HUB. Atualizações ficam com o J-DASH e com cada ferramenta.
+- **Atualizar as ferramentas:** **não** é papel do J-HUB. Atualizações das ferramentas ficam com o J-DASH e com cada uma. O J-HUB só atualiza a si mesmo.
 
-## Uso
+## Um exe só: instalar, atualizar e desinstalar o J-HUB
 
-Tela: abra o `J-HUB`. Linha de comando (o mesmo exe):
+| Situação | O que acontece |
+|---|---|
+| Rodar o `J-HUB_x.y.z_x64-setup.exe` sem nada instalado | Instala o J-HUB (por usuário, sem admin). |
+| Rodar o setup de novo, **mesma versão** instalada | O instalador oferece **Reinstalar** ou **Desinstalar o J-HUB**. |
+| Rodar o setup de uma **versão mais nova** | Atualiza por cima e mantém os dados. |
+| Abrir o J-HUB com versão nova no GitHub | Aparece **"Atualizar agora"**. O app baixa o setup, instala em modo passivo (`/P /UPDATE /R`) e reabre sozinho. |
+| Desinstalar pelo setup ou por **Aplicativos instalados** do Windows | Abre a tela **"O que desinstalar?"**: **Apenas o J-HUB** (padrão) ou **o J-HUB e as ferramentas selecionadas**. Cancelar ou fechar aborta sem apagar nada. |
+| Aba **Desinstalar** do app | Lista as ferramentas e também o **J-HUB** (desmarcado). Com o J-HUB marcado, ele remove as ferramentas, fecha e se remove por último. |
+
+Como funciona por baixo (`src-tauri/windows/hooks.nsh`):
+
+- **`NSIS_HOOK_PREUNINSTALL`:** roda `j-hub.exe --uninstall-wizard` e espera. Saída 1 (cancelado) aborta a desinstalação. A tela é pulada em modo silencioso (`/S`, que o próprio J-HUB usa), passivo (`/P`) e de atualização (`/UPDATE`).
+- **`NSIS_HOOK_POSTUNINSTALL`:** apaga `%APPDATA%\br.com.xmobots.jhub`, `%LOCALAPPDATA%\br.com.xmobots.jhub` (WebView) e `%TEMP%\j-hub`, exceto numa atualização.
+- **A partir do app:** um app não apaga a pasta de onde está rodando. Por isso, um PowerShell separado (`self_uninstall.rs`) espera o J-HUB fechar e roda o desinstalador com `/S`.
+- **O que fica:** `GITHUB_TOKEN` e a credencial do Git nunca são apagados, porque são compartilhados com outras ferramentas.
+
+## Uso pela linha de comando
+
+O mesmo exe:
 
 ```powershell
 j-hub --list
 j-hub --install                     # todas
 j-hub --install j-dash,j-git        # só essas
 j-hub --uninstall                   # mostra o plano, não apaga nada
-j-hub --uninstall --yes             # remove tudo
+j-hub --uninstall --yes             # remove todas as ferramentas
+j-hub --uninstall --yes --self      # ...e o J-HUB por último
 j-hub --uninstall j-db --yes --purge-documents
+j-hub --uninstall-self              # só o J-HUB
+j-hub --update-self                 # atualiza o J-HUB se houver versão nova
+j-hub --github                      # de onde vem o acesso ao GitHub e a conta
+j-hub --login                       # entra no GitHub pelo navegador
 j-hub --set-token <token>           # valida e grava GITHUB_TOKEN
 j-hub --forget-token
 ```
 
-### Token do GitHub (repositórios privados)
+### Acesso ao GitHub (repositórios privados)
 
-Os repositórios das ferramentas são privados, então o download precisa de um token com o escopo `repo`.
+As ferramentas ficam em repositórios privados. O J-HUB procura acesso nesta ordem:
 
-- **Primeira abertura:** o J-HUB pede o token, com um link que abre a página de criação já com `repo` marcado. Dá para escolher "Colocar depois".
-- **A qualquer momento:** o botão "GitHub" no topo permite conectar, trocar ou remover o token. Ao instalar algo que precisa de download sem token, a mesma tela aparece.
-- **Validação:** o token é validado no GitHub antes de ser salvo (login e escopo `repo`). Depois é gravado em `GITHUB_TOKEN` nas variáveis de ambiente do usuário (`HKCU\Environment`), pela API do registro, para que o valor nunca apareça em linha de comando.
-- **Leitura:** primeiro `GITHUB_TOKEN`/`GH_TOKEN` do registro, depois do ambiente do processo. Assim, um token salvo agora vale sem reabrir o app.
-- **Trade-off conhecido:** a variável de ambiente fica em texto puro e é legível por qualquer processo do usuário. A escolha foi feita porque o J-DASH e outras ferramentas também leem `GITHUB_TOKEN`.
-- **Desinstalar tudo** não apaga o `GITHUB_TOKEN`, porque ele é compartilhado com outras ferramentas. Para remover, use o botão na tela ou `j-hub --forget-token`.
+1. **`GITHUB_TOKEN` / `GH_TOKEN`:** primeiro do registro do usuário, depois do ambiente do processo. Um token explícito sempre manda.
+2. **Credencial do Git da máquina:** quem já usa Git por HTTPS no Windows tem uma credencial do GitHub salva pelo Git Credential Manager. O J-HUB lê com `git credential fill` em modo silencioso, sem janela e sem copiar para outro lugar. Na maioria das máquinas de dev, não é preciso fazer nada.
+3. **"Entrar com o GitHub":** o botão (ou `j-hub --login`) chama o mesmo `git credential fill` em modo interativo. O Credential Manager abre o login no navegador e guarda a credencial no Cofre do Windows. Não depende de OAuth App próprio.
+4. **Colar um token:** fica em "Prefiro colar um token" no painel. O token é validado (login e escopo `repo`) e gravado em `GITHUB_TOKEN`, pela API do registro, para que nunca apareça em linha de comando.
+
+Outros detalhes:
+
+- **Quando o painel aparece:** na primeira abertura, só se nenhum acesso for encontrado ou se o acesso encontrado não servir (ex.: token expirado). Ao instalar algo que precisa de download sem acesso, ele também aparece.
+- **No topo da tela:** aparece a conta conectada (`GitHub: @login`).
+- **Requisito:** os passos 2 e 3 dependem do Git for Windows com o Credential Manager, que é o padrão da instalação.
+- **Desinstalar** nunca apaga o `GITHUB_TOKEN` nem a credencial do Git.
 
 ## Adicionar uma ferramenta
 
@@ -97,5 +125,8 @@ Arquitetura (`src-tauri/src`):
 - `plan.rs`: manifesto → lista ordenada de ações (puro, serve ao dry-run).
 - `executor.rs`: executa o plano através da porta `System`.
 - `windows_system.rs`: implementação real (reg.exe, PowerShell, Cofre via `CredEnumerateW`/`CredDeleteW`, FS).
-- `github.rs`: último release e download.
+- `github.rs`: acesso ao GitHub (variável → credencial do Git → login → token), último release e download.
+- `git_credential.rs`: `git credential fill/approve`, silencioso ou com login no navegador.
+- `self_update.rs` / `self_uninstall.rs`: atualização e remoção do próprio J-HUB.
+- `windows/hooks.nsh`: tela "O que desinstalar?" e limpeza dos dados no desinstalador NSIS.
 - `hub.rs`: casos de uso compartilhados por `lib.rs` (comandos Tauri) e `cli.rs`.
