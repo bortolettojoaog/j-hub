@@ -5,6 +5,17 @@ Cada versão tem a sua seção, gerada automaticamente a partir dos commits feit
 do GitHub Release. Não edite as seções à mão: para mudar o que aparece, escreva bem a mensagem do commit
 (conventional commits em português: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`...).
 
+## [0.1.2] - 2026-12-30
+
+### Novidades
+
+- **cli:** --install e --uninstall --yes exigem o J-HUB atualizado, com --skip-update-check
+- bloqueia instalar e desinstalar ferramentas enquanto houver versão nova do J-HUB
+
+### Documentação
+
+- documenta a trava de atualização e o setup antigo
+
 ## [0.1.1] - 2026-12-30
 
 ### Novidades
