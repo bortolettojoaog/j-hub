@@ -1,31 +1,34 @@
 import { useState } from "react";
-import { forgetToken, openNewTokenPage, saveToken, type TokenStatus } from "./api";
+import { forgetToken, loginWithGit, openNewTokenPage, saveToken, type TokenStatus } from "./api";
 
 type Props = {
   status: TokenStatus;
-  /** primeira abertura: oferece "colocar depois" em vez de "fechar" */
+  /** primeira abertura: oferece "agora não" em vez de "fechar" */
   firstRun: boolean;
   onChanged: () => void;
   onClose: () => void;
 };
 
-export default function GitHubPanel({ status, firstRun, onChanged, onClose }: Props) {
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [login, setLogin] = useState<string | null>(null);
+const sourceLabel = (source: string) => (source === "git" ? "credencial do Git desta máquina" : source);
 
-  const save = async () => {
-    setBusy(true);
+export default function GitHubPanel({ status, firstRun, onChanged, onClose }: Props) {
+  const [busy, setBusy] = useState<"login" | "token" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [connectedAs, setConnectedAs] = useState<string | null>(null);
+  const [showToken, setShowToken] = useState(false);
+  const [value, setValue] = useState("");
+
+  const act = async (kind: "login" | "token", action: () => Promise<string>) => {
+    setBusy(kind);
     setError(null);
     try {
-      setLogin(await saveToken(value));
+      setConnectedAs(await action());
       setValue("");
       onChanged();
     } catch (e) {
       setError(String(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -39,42 +42,62 @@ export default function GitHubPanel({ status, firstRun, onChanged, onClose }: Pr
     }
   };
 
+  const login = connectedAs ?? status.login;
+
   return (
     <div className="overlay">
       <div className="dialog">
         <h2>Conectar ao GitHub</h2>
         <p className="muted">
-          Os repositórios das ferramentas são privados. O J-HUB usa um token do GitHub para baixar os instaladores e o grava em{" "}
-          <code>GITHUB_TOKEN</code> nas variáveis de ambiente do Windows (o J-DASH e outras ferramentas também usam).
+          As ferramentas ficam em repositórios privados. O J-HUB usa a conta do GitHub que o Git desta máquina já conhece; se não houver,
+          entre pelo navegador.
         </p>
-        {status.source && !login && (
+
+        {login && status.source && (
           <div className="note">
-            Já existe um token em <code>{status.source}</code>. Colar um novo substitui o <code>GITHUB_TOKEN</code>.
+            Conectado como <strong>@{login}</strong> ({sourceLabel(status.source)}).
           </div>
         )}
-        {login && <div className="note">Conectado como @{login}. Terminais abertos a partir de agora já enxergam a variável.</div>}
-        <ol className="steps">
-          <li>
-            <button className="link" onClick={() => openNewTokenPage()}>
-              Criar um token no GitHub
-            </button>{" "}
-            (o escopo <code>repo</code> já vem marcado).
-          </li>
-          <li>Cole o token aqui:</li>
-        </ol>
+        {status.problem && !connectedAs && (
+          <div className="error-text">
+            O acesso encontrado em {sourceLabel(status.source ?? "")} não serve: {status.problem}
+          </div>
+        )}
+
         <div className="row">
-          <input
-            type="password"
-            autoFocus
-            placeholder="ghp_…"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && value.trim() && !busy && save()}
-          />
-          <button className="btn primary" disabled={!value.trim() || busy} onClick={save}>
-            {busy ? "Validando…" : "Validar e salvar"}
+          <button className="btn primary" disabled={busy !== null} onClick={() => act("login", loginWithGit)}>
+            {busy === "login" ? "Aguardando o login no navegador…" : "Entrar com o GitHub"}
           </button>
         </div>
+        <p className="muted small">O login abre no navegador pelo Git Credential Manager e fica salvo para o Git e para o J-HUB.</p>
+
+        <button className="link" onClick={() => setShowToken(!showToken)}>
+          {showToken ? "Esconder" : "Prefiro colar um token"}
+        </button>
+        {showToken && (
+          <div className="token-box">
+            <p className="muted small">
+              O token é validado e gravado em <code>GITHUB_TOKEN</code> (variáveis de ambiente do usuário).{" "}
+              <button className="link" onClick={() => openNewTokenPage()}>
+                Criar um token
+              </button>{" "}
+              (escopo <code>repo</code>).
+            </p>
+            <div className="row">
+              <input
+                type="password"
+                placeholder="ghp_… ou github_pat_…"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && value.trim() && !busy && act("token", () => saveToken(value))}
+              />
+              <button className="btn" disabled={!value.trim() || busy !== null} onClick={() => act("token", () => saveToken(value))}>
+                {busy === "token" ? "Validando…" : "Validar e salvar"}
+              </button>
+            </div>
+          </div>
+        )}
+
         {error && <div className="error-text">{error}</div>}
         <div className="dialog-actions">
           {status.source === "GITHUB_TOKEN" && (
@@ -83,7 +106,7 @@ export default function GitHubPanel({ status, firstRun, onChanged, onClose }: Pr
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            {firstRun && !login ? "Colocar depois" : "Fechar"}
+            {firstRun && !login ? "Agora não" : "Fechar"}
           </button>
         </div>
       </div>
