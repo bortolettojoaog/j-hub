@@ -1,6 +1,7 @@
 // Changelog gerado dos commits: cada versão ganha uma seção nova no CHANGELOG.md com os commits feitos
 // desde a versão anterior (conventional commits agrupados por tipo). As seções não são escritas à mão.
-// A "versão anterior" vem do histórico do src-tauri/tauri.conf.json, então funciona mesmo sem tags.
+// A "versão anterior" é a tag do último release (vX.Y.Z); sem tag, o último commit que mudou a versão
+// no src-tauri/tauri.conf.json.
 //
 // Uso: node scripts/changelog.mjs [versão]          gera/atualiza a seção da versão (padrão: a atual)
 //      node scripts/changelog.mjs --notas [versão]  imprime só a seção (corpo do GitHub Release)
@@ -95,6 +96,23 @@ export function currentVersion(root) {
   return JSON.parse(readFileSync(join(root, CONFIG), "utf8")).version;
 }
 
+/**
+ * Tag do release anterior (`vX.Y.Z` mais recente alcançável, sem ser a da própria versão).
+ * As tags são criadas pelo workflow de release no GitHub; busca antes, sem falhar se estiver sem rede.
+ */
+function previousReleaseTag(root, version) {
+  try {
+    git(root, ["fetch", "--tags", "--quiet"]);
+  } catch {
+    /* sem rede ou sem remoto: usa as tags locais */
+  }
+  try {
+    return git(root, ["describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", `v${version}`, "HEAD"]).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Commit mais recente em que o tauri.conf.json tinha uma versão diferente de `version` (null = não há). */
 function previousVersionCommit(root, version) {
   const commits = git(root, ["log", "--format=%H", "-G", '"version"', "--", CONFIG]).split("\n").filter(Boolean);
@@ -108,8 +126,9 @@ function previousVersionCommit(root, version) {
   return null;
 }
 
+/** Início da versão: a tag do release anterior; sem tag, o último commit que mudou a versão no tauri.conf.json. */
 export function commitsSincePreviousVersion(root, version) {
-  const base = previousVersionCommit(root, version);
+  const base = previousReleaseTag(root, version) ?? previousVersionCommit(root, version);
   const range = base ? [`${base}..HEAD`] : ["HEAD"];
   return git(root, ["log", "--no-merges", "--format=%s", ...range]).split("\n").filter(Boolean);
 }
